@@ -200,6 +200,20 @@ services:
       notifications-migrate: {condition: service_completed_successfully}
       rabbitmq: {condition: service_healthy}
 
+  tests:
+    <<: *app
+    profiles: ["checks"]
+    environment:
+      <<: *network
+      CLAIMS_DB_PASSWORD: ${CLAIMS_DB_PASSWORD}
+      REFUNDS_DB_PASSWORD: ${REFUNDS_DB_PASSWORD}
+      BUDGET_DB_PASSWORD: ${BUDGET_DB_PASSWORD}
+      NOTIFICATIONS_DB_PASSWORD: ${NOTIFICATIONS_DB_PASSWORD}
+    command: ["python", "-m", "pytest", "-q"]
+    depends_on:
+      postgres: {condition: service_healthy}
+      rabbitmq: {condition: service_healthy}
+
 volumes:
   postgres-data:
   rabbit-data:
