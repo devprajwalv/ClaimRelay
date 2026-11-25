@@ -1,0 +1,60 @@
+from contextlib import asynccontextmanager
+from typing import Annotated, Literal
+from uuid import UUID, uuid4
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
+from sqlalchemy import text
+
+from relay.db import database, ready
+
+
+class Submission(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    amount_paise: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)]
+    simulate_decline: StrictBool = False
+
+
+class ClaimView(BaseModel):
+    id: UUID
+    amount_paise: int
+    currency: Literal["INR"] = "INR"
+    state: str
+    failure_reason: str | None
+
+
+def create_app(engine):
+    @asynccontextmanager
+    async def lifespan(app):
+        yield
+        await engine.dispose()
+
+    app = FastAPI(title="ClaimRelay Claims", lifespan=lifespan)
+
+    @app.get("/health")
+    async def health():
+        return await ready(engine)
+
+    @app.post("/claims", response_model=ClaimView, status_code=201)
+    async def submit(body: Submission):
+        async with engine.begin() as conn:
+            result = await conn.execute(text("""
+                INSERT INTO claims (id, amount_paise, simulate_decline)
+                VALUES (:id, :amount_paise, :simulate_decline) RETURNING *
+            """), {"id": uuid4(), **body.model_dump()})
+            return result.mappings().one()
+
+    @app.get("/claims/{claim_id}", response_model=ClaimView)
+    async def lookup(claim_id: UUID):
+        async with engine.connect() as conn:
+            row = (await conn.execute(text("SELECT * FROM claims WHERE id=:id"),
+                                      {"id": claim_id})).mappings().one_or_none()
+            if row is None:
+                raise HTTPException(404, "Claim not found")
+            return row
+
+    return app
+
+
+def app():
+    return create_app(database("claims"))
