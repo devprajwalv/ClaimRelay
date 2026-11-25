@@ -1,0 +1,31 @@
+from uuid import UUID
+
+from fastapi import FastAPI, HTTPException
+from sqlalchemy import text
+
+from relay.db import database, ready
+
+
+def create_app(engine):
+    app = FastAPI(title="ClaimRelay Refunds")
+
+    @app.get("/health")
+    async def health():
+        return await ready(engine)
+
+    @app.get("/refunds/{claim_id}")
+    async def lookup(claim_id: UUID):
+        async with engine.connect() as conn:
+            row = (await conn.execute(text("""
+                SELECT claim_id, amount_paise, 'INR' AS currency, outcome, created_at
+                FROM refunds WHERE claim_id=:id
+            """), {"id": claim_id})).mappings().one_or_none()
+            if row is None:
+                raise HTTPException(404, "Refund not found")
+            return dict(row)
+
+    return app
+
+
+def app():
+    return create_app(database("refunds"))

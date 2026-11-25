@@ -28,5 +28,14 @@ class RefundRequested(Header):
     payload: Request
 
 
-wire = TypeAdapter(RefundRequested)
-routes = {"refund.requested": "refunds"}
+class Outcome(Contract):
+    outcome: Literal["succeeded", "declined"]
+
+
+class RefundCompleted(Header):
+    event_type: Literal["refund.completed"] = "refund.completed"
+    payload: Outcome
+
+
+wire = TypeAdapter(Annotated[RefundRequested | RefundCompleted, Field(discriminator="event_type")])
+routes = {"refund.requested": "refunds", "refund.completed": "claims"}

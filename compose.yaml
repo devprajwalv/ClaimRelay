@@ -1,5 +1,17 @@
 name: claimrelay
 
+x-app: &app
+  build: .
+  image: claimrelay-local:dev
+
+x-network: &network
+  PG_HOST: postgres
+  POSTGRES_PORT: "5432"
+  AMQP_HOST: rabbitmq
+  AMQP_PORT: "5672"
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_DEFAULT_USER}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
+
 services:
   postgres:
     image: postgres:17-alpine
@@ -36,6 +48,78 @@ services:
       interval: 5s
       timeout: 10s
       retries: 30
+
+  claims-migrate:
+    <<: *app
+    environment: &claims-env
+      <<: *network
+      CLAIMS_DB_PASSWORD: ${CLAIMS_DB_PASSWORD:?Set database password}
+    command: ["python", "-m", "relay.migrate", "claims"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  claims:
+    <<: *app
+    environment: *claims-env
+    command: ["uvicorn", "relay.claims.api:app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8001:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      claims-migrate: {condition: service_completed_successfully}
+
+  claims-worker:
+    <<: *app
+    environment: *claims-env
+    command: ["python", "-m", "relay.worker", "claims"]
+    depends_on: &claims-deps
+      claims-migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+
+  claims-publisher:
+    <<: *app
+    environment: *claims-env
+    command: ["python", "-m", "relay.outbox", "claims"]
+    depends_on: *claims-deps
+
+  refunds-migrate:
+    <<: *app
+    environment: &refunds-env
+      <<: *network
+      REFUNDS_DB_PASSWORD: ${REFUNDS_DB_PASSWORD:?Set database password}
+    command: ["python", "-m", "relay.migrate", "refunds"]
+    depends_on:
+      postgres: {condition: service_healthy}
+
+  refunds:
+    <<: *app
+    environment: *refunds-env
+    command: ["uvicorn", "relay.refunds.api:app", "--factory", "--host", "0.0.0.0", "--port", "8000"]
+    ports: ["127.0.0.1:8002:8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    depends_on:
+      refunds-migrate: {condition: service_completed_successfully}
+
+  refunds-worker:
+    <<: *app
+    environment: *refunds-env
+    command: ["python", "-m", "relay.worker", "refunds"]
+    depends_on: &refunds-deps
+      refunds-migrate: {condition: service_completed_successfully}
+      rabbitmq: {condition: service_healthy}
+
+  refunds-publisher:
+    <<: *app
+    environment: *refunds-env
+    command: ["python", "-m", "relay.outbox", "refunds"]
+    depends_on: *refunds-deps
 
 volumes:
   postgres-data:
