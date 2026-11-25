@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, StrictBool, TypeAdapter
+from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, TypeAdapter
 
 
 class Contract(BaseModel):
@@ -84,9 +84,20 @@ class Terminal(Header):
     payload: TerminalOutcome
 
 
+def require_envelope(value):
+    # Producer defaults are convenient when creating events. During delivery every
+    # field must already exist, especially the ID used for database deduplication.
+    fields = {"event_id", "event_type", "schema_version", "timestamp", "claim_id", "correlation_id", "payload"}
+    if not isinstance(value, dict) or fields - value.keys():
+        raise ValueError("Incomplete event envelope")
+    if type(value["schema_version"]) is not int:
+        raise ValueError("schema_version must be an integer")
+    return value
+
+
 wire = TypeAdapter(Annotated[
     RefundRequested | RefundCompleted | Reserve | Reserved | Consume | Consumed | Release | Released | Terminal,
-    Field(discriminator="event_type"),
+    Field(discriminator="event_type"), BeforeValidator(require_envelope),
 ])
 routes = {
     "refund.requested": "refunds", "refund.completed": "claims",
