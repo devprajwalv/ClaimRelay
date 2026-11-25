@@ -4,6 +4,9 @@ import logging
 from importlib import import_module
 
 from sqlalchemy import text
+from opentelemetry.trace import SpanKind
+
+from relay.telemetry import configure, event_span
 
 from relay.broker import channel, publish
 from relay.recovery import archive
@@ -35,7 +38,8 @@ async def consume(engine, service, msg, ch):
             attempt = 1
             raise ValueError("Invalid delivery attempt header")
         event = wire.validate_json(msg.body)
-        await process(engine, service, event)
+        with event_span("process " + event.event_type, service, event, SpanKind.CONSUMER, headers):
+            await process(engine, service, event)
     except Exception as exc:
         diagnostic = f"{type(exc).__name__}: {str(exc).splitlines()[0][:500]}"
         if isinstance(exc, ValueError) or attempt >= MAX_ATTEMPTS:
@@ -56,6 +60,7 @@ async def listen(ch, name, callback):
 
 
 async def run(service):
+    configure(service, "worker")
     engine = database(service)
     try:
         while True:

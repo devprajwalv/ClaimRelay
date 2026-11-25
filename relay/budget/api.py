@@ -3,6 +3,7 @@ from sqlalchemy import text
 
 from relay.db import database, ready
 from relay.recovery import admin_router
+from relay.telemetry import configure
 
 
 def app():
@@ -21,4 +22,4 @@ def app():
             return {"available_paise": await conn.scalar(text("SELECT available_paise FROM budget WHERE id=1")),
                     "currency": "INR"}
 
-    return api
+    return configure("budget", "api", api)

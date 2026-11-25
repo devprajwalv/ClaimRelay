@@ -5,6 +5,7 @@ x-app: &app
   image: claimrelay-local:dev
 
 x-network: &network
+  OTEL_EXPORTER_OTLP_TRACES_ENDPOINT: http://jaeger:4318/v1/traces
   ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
   PG_HOST: postgres
   POSTGRES_PORT: "5432"
@@ -14,6 +15,17 @@ x-network: &network
   RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS}
 
 services:
+  jaeger:
+    image: jaegertracing/jaeger:2.2.0
+    command: ["--config=/etc/claimrelay/jaeger.yaml"]
+    environment:
+      JAEGER_LISTEN_HOST: 0.0.0.0
+    volumes:
+      - ./infra/jaeger.yaml:/etc/claimrelay/jaeger.yaml:ro
+    ports:
+      - "127.0.0.1:16686:16686"
+      - "127.0.0.1:4318:4318"
+
   postgres:
     image: postgres:17-alpine
     environment:

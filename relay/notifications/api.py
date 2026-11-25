@@ -5,6 +5,7 @@ from sqlalchemy import text
 
 from relay.db import database, ready
 from relay.recovery import admin_router
+from relay.telemetry import configure
 
 
 def app():
@@ -26,4 +27,4 @@ def app():
             """), {"id": claim_id})
             return [dict(row) for row in rows.mappings()]
 
-    return api
+    return configure("notifications", "api", api)

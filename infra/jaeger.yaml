@@ -1,0 +1,33 @@
+service:
+  extensions: [jaeger_storage, jaeger_query]
+  pipelines:
+    traces:
+      receivers: [otlp]
+      exporters: [jaeger_storage_exporter]
+  telemetry:
+    metrics:
+      level: none
+
+extensions:
+  jaeger_storage:
+    backends:
+      demo:
+        memory:
+          max_traces: 5000
+  jaeger_query:
+    storage:
+      traces: demo
+    http:
+      endpoint: ${env:JAEGER_LISTEN_HOST}:16686
+    grpc:
+      endpoint: 127.0.0.1:16685
+
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: ${env:JAEGER_LISTEN_HOST}:4318
+
+exporters:
+  jaeger_storage_exporter:
+    trace_storage: demo

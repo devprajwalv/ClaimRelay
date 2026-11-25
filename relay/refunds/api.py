@@ -5,6 +5,7 @@ from sqlalchemy import text
 
 from relay.db import database, ready
 from relay.recovery import admin_router
+from relay.telemetry import configure
 
 
 def create_app(engine):
@@ -31,4 +32,4 @@ def create_app(engine):
 
 
 def app():
-    return create_app(database("refunds"))
+    return configure("refunds", "api", create_app(database("refunds")))

@@ -47,6 +47,12 @@ flowchart LR
 
 # 5. Skills demonstrated
 
+- [x] Transactional outbox with mandatory routing and confirms. [Publisher](relay/outbox.py)
+- [x] Inbox deduplication, a single PostgreSQL transaction and post-commit acknowledgement. [Worker](relay/worker.py)
+- [x] Conditional reservation updates and budget restoration after decline. [Budget handler](relay/budget/handler.py)
+- [x] Concurrent approvals and competing reservations. [Approval test](tests/test_outbox.py) and [budget test](tests/test_budget.py)
+- [x] Distributed tracing across eight application processes. Local Jaeger returned 18 spans for claim `941992b4-60fc-4c01-92c4-4d5f1a39afc8`, trace `5010d925b685933424811347ac5368e2`. [Trace verifier](scripts/verify_trace.py)
+
 # 6. Numbers I measured
 
 | Metric | Before | After | How I measured it |
@@ -75,6 +81,7 @@ See the [infrastructure startup and shutdown commands](README.md#local-infrastru
 # 12. Credits
 
 - Resume Project Vault supplied the B3 event-driven order processing idea and the twelve-section project notebook template.
+- The local OTLP receiver, query service and in-memory trace storage use Jaeger’s [version 2 configuration example](https://github.com/jaegertracing/jaeger/blob/v2.2.0/cmd/jaeger/config.yaml).
 - The request/status split follows the queue-backed asynchronous workflow described in Donne Martin's [System Design Primer](https://github.com/donnemartin/system-design-primer#message-queues).
 - Binh Nguyen's architecture reading list informed the choice to make cross-service payment state and distributed tracing explicit design topics. [Awesome Scalability](https://github.com/binhnguyennus/awesome-scalability)
 - The separation of a coordinator, simulated payment provider and notification service draws on the service boundaries in Google's [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo#architecture).
