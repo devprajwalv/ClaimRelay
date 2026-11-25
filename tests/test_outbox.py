@@ -12,7 +12,7 @@ async def test_concurrent_approval_and_publisher_restart(client, claims):
     claim = (await client.post("/claims", json={"amount_paise": 4000})).json()
     url = f"/claims/{claim['id']}/approve"
     responses = await asyncio.gather(*(client.post(url) for _ in range(10)))
-    assert all(r.status_code == 202 and r.json()["state"] == "refund_pending" for r in responses)
+    assert all(r.status_code == 202 and r.json()["state"] == "budget_pending" for r in responses)
 
     async with claims.connect() as conn:
         pending = await conn.scalar(text("SELECT count(*) FROM outbox WHERE published_at IS NULL"))

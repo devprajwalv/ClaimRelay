@@ -1,10 +1,37 @@
 from sqlalchemy import text
 
+from relay.events import Consume, Consumed, RefundCompleted, RefundRequested, Request, Reserved
+from relay.outbox import emit
+
 
 async def handle(conn, event):
-    success = event.payload.outcome == "succeeded"
-    await conn.execute(text("""
-        UPDATE claims SET state=:state, failure_reason=:reason
-        WHERE id=:id AND state='refund_pending'
-    """), {"id": event.claim_id, "state": "refunded" if success else "failed",
-           "reason": None if success else "Simulated refund declined"})
+    row = (await conn.execute(text("SELECT * FROM claims WHERE id=:id FOR UPDATE"),
+                              {"id": event.claim_id})).mappings().one_or_none()
+    if row is None:
+        return
+    state = row["state"]
+    reason = None
+    followup = None
+    ids = {"claim_id": event.claim_id, "correlation_id": event.correlation_id}
+    if isinstance(event, Reserved) and state == "budget_pending":
+        if event.payload.accepted:
+            state = "refund_pending"
+            followup = RefundRequested(**ids, payload=Request(amount_paise=row["amount_paise"],
+                                                               simulate_decline=row["simulate_decline"]))
+        else:
+            state, reason = "failed", "Insufficient refund budget"
+    elif isinstance(event, RefundCompleted) and state == "refund_pending":
+        if event.payload.outcome == "declined":
+            state, reason = "failed", "Simulated refund declined"
+        elif row["saga_version"] == 1:
+            state = "refunded"
+        else:
+            state, followup = "consume_pending", Consume(**ids)
+    elif isinstance(event, Consumed) and state == "consume_pending":
+        state = "refunded"
+    else:
+        return
+    await conn.execute(text("UPDATE claims SET state=:state, failure_reason=:reason WHERE id=:id"),
+                       {"id": event.claim_id, "state": state, "reason": reason})
+    if followup:
+        await emit(conn, followup)

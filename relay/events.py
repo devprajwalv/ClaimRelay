@@ -37,5 +37,40 @@ class RefundCompleted(Header):
     payload: Outcome
 
 
-wire = TypeAdapter(Annotated[RefundRequested | RefundCompleted, Field(discriminator="event_type")])
-routes = {"refund.requested": "refunds", "refund.completed": "claims"}
+class Empty(Contract):
+    pass
+
+
+class Reserve(Header):
+    event_type: Literal["budget.reserve"] = "budget.reserve"
+    payload: Request
+
+
+class ReservationDecision(Contract):
+    accepted: StrictBool
+
+
+class Reserved(Header):
+    event_type: Literal["budget.decided"] = "budget.decided"
+    payload: ReservationDecision
+
+
+class Consume(Header):
+    event_type: Literal["budget.consume"] = "budget.consume"
+    payload: Empty = Empty()
+
+
+class Consumed(Header):
+    event_type: Literal["budget.consumed"] = "budget.consumed"
+    payload: Empty = Empty()
+
+
+wire = TypeAdapter(Annotated[
+    RefundRequested | RefundCompleted | Reserve | Reserved | Consume | Consumed,
+    Field(discriminator="event_type"),
+])
+routes = {
+    "refund.requested": "refunds", "refund.completed": "claims",
+    "budget.reserve": "budget", "budget.consume": "budget",
+    "budget.decided": "claims", "budget.consumed": "claims",
+}
