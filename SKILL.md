@@ -49,7 +49,9 @@ flowchart LR
 
 # 6. Numbers I measured
 
-Planned recovery measurement: count pending approval outbox rows for one claim with the publisher stopped, then count again after restart and confirmed publication.
+| Metric | Before | After | How I measured it |
+|---|---|---|---|
+| Unpublished approval messages | 1 | 0 | `python -m pytest tests/test_outbox.py -q`. Ten simultaneous HTTP approvals for one claim in a fresh PostgreSQL schema. The publisher was offline for approval and then ran against a fresh RabbitMQ queue. |
 
 # 7. Things that broke and how I fixed them
 

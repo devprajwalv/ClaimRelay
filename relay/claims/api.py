@@ -7,6 +7,8 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import text
 
 from relay.db import database, ready
+from relay.events import RefundRequested, Request
+from relay.outbox import emit
 
 
 class Submission(BaseModel):
@@ -52,6 +54,23 @@ def create_app(engine):
             if row is None:
                 raise HTTPException(404, "Claim not found")
             return row
+
+    @app.post("/claims/{claim_id}/approve", response_model=ClaimView, status_code=202)
+    async def approve(claim_id: UUID):
+        async with engine.begin() as conn:
+            row = (await conn.execute(text("SELECT * FROM claims WHERE id=:id FOR UPDATE"),
+                                      {"id": claim_id})).mappings().one_or_none()
+            if row is None:
+                raise HTTPException(404, "Claim not found")
+            if row["state"] != "submitted":
+                return row
+            event = RefundRequested(claim_id=claim_id, correlation_id=claim_id,
+                                    payload=Request(amount_paise=row["amount_paise"],
+                                                    simulate_decline=row["simulate_decline"]))
+            await emit(conn, event)
+            return (await conn.execute(text("""
+                UPDATE claims SET state='refund_pending' WHERE id=:id RETURNING *
+            """), {"id": claim_id})).mappings().one()
 
     return app
 
