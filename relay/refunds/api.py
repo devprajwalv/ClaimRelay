@@ -4,10 +4,13 @@ from fastapi import FastAPI, HTTPException
 from sqlalchemy import text
 
 from relay.db import database, ready
+from relay.recovery import admin_router
 
 
 def create_app(engine):
     app = FastAPI(title="ClaimRelay Refunds")
+
+    app.include_router(admin_router(engine, "refunds"))
 
     @app.get("/health")
     async def health():

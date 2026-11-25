@@ -2,11 +2,14 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from relay.db import database, ready
+from relay.recovery import admin_router
 
 
 def app():
     engine = database("budget")
     api = FastAPI(title="ClaimRelay Refund Budget")
+
+    api.include_router(admin_router(engine, "budget"))
 
     @api.get("/health")
     async def health():

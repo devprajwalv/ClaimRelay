@@ -24,7 +24,7 @@ async def test_refund_duplicate_windows(databases, decline):
             # A producer can publish the same envelope twice. A business retry may have a new ID.
             for envelope in (event, event, event.model_copy(update={"event_id": uuid4()})):
                 await publish(ch, queue.name, envelope.model_dump_json().encode())
-                await consume(refunds, "refunds", await queue.get(timeout=3))
+                await consume(refunds, "refunds", await queue.get(timeout=3), ch)
             assert await publish_one(refunds, ch, prefix)
             assert not await publish_one(refunds, ch, prefix)
             await (await ch.get_queue(prefix + "claims")).delete(if_empty=False)

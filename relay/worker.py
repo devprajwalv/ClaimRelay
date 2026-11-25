@@ -5,7 +5,8 @@ from importlib import import_module
 
 from sqlalchemy import text
 
-from relay.broker import channel
+from relay.broker import channel, publish
+from relay.recovery import archive
 from relay.db import database
 from relay.events import routes, wire
 
@@ -23,9 +24,35 @@ async def process(engine, service, event):
             await handle(conn, event)
 
 
-async def consume(engine, service, msg):
-    await process(engine, service, wire.validate_json(msg.body))
+MAX_ATTEMPTS = 3
+
+
+async def consume(engine, service, msg, ch):
+    headers = dict(msg.headers)
+    attempt = headers.get("attempt", 1)
+    try:
+        if type(attempt) is not int or not 1 <= attempt <= MAX_ATTEMPTS:
+            attempt = 1
+            raise ValueError("Invalid delivery attempt header")
+        event = wire.validate_json(msg.body)
+        await process(engine, service, event)
+    except Exception as exc:
+        diagnostic = f"{type(exc).__name__}: {str(exc).splitlines()[0][:500]}"
+        if isinstance(exc, ValueError) or attempt >= MAX_ATTEMPTS:
+            headers.update(attempt=attempt, diagnostic=diagnostic)
+            await publish(ch, msg.routing_key + ".dead", msg.body, headers)
+        else:
+            await asyncio.sleep(0.25 * 2 ** (attempt - 1))
+            headers["attempt"] = attempt + 1
+            await publish(ch, msg.routing_key, msg.body, headers)
     await msg.ack()
+
+
+async def listen(ch, name, callback):
+    queue = await ch.declare_queue(name, durable=True)
+    async with queue.iterator() as messages:
+        async for msg in messages:
+            await callback(msg)
 
 
 async def run(service):
@@ -35,10 +62,9 @@ async def run(service):
             try:
                 async with channel() as ch:
                     await ch.set_qos(prefetch_count=1)
-                    queue = await ch.declare_queue(service, durable=True)
-                    async with queue.iterator() as messages:
-                        async for msg in messages:
-                            await consume(engine, service, msg)
+                    async with asyncio.TaskGroup() as tasks:
+                        tasks.create_task(listen(ch, service, lambda msg: consume(engine, service, msg, ch)))
+                        tasks.create_task(listen(ch, service + ".dead", lambda msg: archive(engine, msg)))
             except Exception:
                 logging.exception("Consumer interrupted")
                 await asyncio.sleep(2)

@@ -12,7 +12,7 @@ from relay.events import Release, Reserved, ReservationDecision, Terminal, Termi
 async def hop(ch, prefix, sender, receiver, service):
     assert await publish_one(sender, ch, prefix), f"Missing outbox event for {service}"
     queue = await ch.get_queue(prefix + service)
-    await consume(receiver, service, await queue.get(timeout=4))
+    await consume(receiver, service, await queue.get(timeout=4), ch)
 
 
 @pytest.mark.parametrize("amount,decline,expected", [(2500, False, "refunded"), (1000001, False, "failed"),

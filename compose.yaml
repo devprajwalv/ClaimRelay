@@ -5,6 +5,7 @@ x-app: &app
   image: claimrelay-local:dev
 
 x-network: &network
+  ADMIN_TOKEN: ${ADMIN_TOKEN:?Set ADMIN_TOKEN in .env}
   PG_HOST: postgres
   POSTGRES_PORT: "5432"
   AMQP_HOST: rabbitmq

@@ -4,11 +4,14 @@ from fastapi import FastAPI
 from sqlalchemy import text
 
 from relay.db import database, ready
+from relay.recovery import admin_router
 
 
 def app():
     engine = database("notifications")
     api = FastAPI(title="ClaimRelay Notifications")
+
+    api.include_router(admin_router(engine, "notifications"))
 
     @api.get("/health")
     async def health():

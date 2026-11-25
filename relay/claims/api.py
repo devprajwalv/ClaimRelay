@@ -7,6 +7,7 @@ from pydantic import BaseModel, ConfigDict, Field, StrictBool
 from sqlalchemy import text
 
 from relay.db import database, ready
+from relay.recovery import admin_router
 from relay.events import Reserve, Request
 from relay.outbox import emit
 
@@ -32,6 +33,8 @@ def create_app(engine):
         await engine.dispose()
 
     app = FastAPI(title="ClaimRelay Claims", lifespan=lifespan)
+
+    app.include_router(admin_router(engine, "claims"))
 
     @app.get("/health")
     async def health():
