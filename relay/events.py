@@ -65,12 +65,32 @@ class Consumed(Header):
     payload: Empty = Empty()
 
 
+class Release(Header):
+    event_type: Literal["budget.release"] = "budget.release"
+    payload: Empty = Empty()
+
+
+class Released(Header):
+    event_type: Literal["budget.released"] = "budget.released"
+    payload: Empty = Empty()
+
+
+class TerminalOutcome(Contract):
+    outcome: Literal["refunded", "failed"]
+
+
+class Terminal(Header):
+    event_type: Literal["claim.terminal"] = "claim.terminal"
+    payload: TerminalOutcome
+
+
 wire = TypeAdapter(Annotated[
-    RefundRequested | RefundCompleted | Reserve | Reserved | Consume | Consumed,
+    RefundRequested | RefundCompleted | Reserve | Reserved | Consume | Consumed | Release | Released | Terminal,
     Field(discriminator="event_type"),
 ])
 routes = {
     "refund.requested": "refunds", "refund.completed": "claims",
     "budget.reserve": "budget", "budget.consume": "budget",
-    "budget.decided": "claims", "budget.consumed": "claims",
+    "budget.decided": "claims", "budget.consumed": "claims", "budget.release": "budget",
+    "budget.released": "claims", "claim.terminal": "notifications",
 }

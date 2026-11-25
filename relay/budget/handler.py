@@ -1,6 +1,6 @@
 from sqlalchemy import text
 
-from relay.events import Consume, Consumed, ReservationDecision, Reserve, Reserved
+from relay.events import Consume, Consumed, Release, Released, ReservationDecision, Reserve, Reserved
 from relay.outbox import emit
 
 
@@ -32,3 +32,12 @@ async def handle(conn, event):
         """), {"id": event.claim_id})
         if changed:
             await emit(conn, Consumed(claim_id=event.claim_id, correlation_id=event.correlation_id))
+    elif isinstance(event, Release):
+        amount = await conn.scalar(text("""
+            UPDATE reservations SET status='released' WHERE claim_id=:id AND status='held'
+            RETURNING amount_paise
+        """), {"id": event.claim_id})
+        if amount is not None:
+            await conn.execute(text("UPDATE budget SET available_paise=available_paise+:amount WHERE id=1"),
+                               {"amount": amount})
+            await emit(conn, Released(claim_id=event.claim_id, correlation_id=event.correlation_id))

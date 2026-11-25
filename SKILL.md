@@ -55,6 +55,9 @@ flowchart LR
 
 # 7. Things that broke and how I fixed them
 
+1. Re-delivering a refund request challenged two different uniqueness rules. The same event ID hit the inbox constraint. A new ID for the same claim reached the handler and hit the refund primary key. The integration test observed one refund and one outgoing result for three deliveries. [Duplicate delivery test](tests/test_refunds.py)
+2. A simulated provider decline left money held until the release command arrived. A conditional transition from held to released restored the original balance. Sending a second release with a fresh ID left the balance at 1,000,000 paise. [Compensation test](tests/test_workflow.py)
+
 # 8. What I would do differently at 100x scale
 
 # 9. Interview answers I have rehearsed

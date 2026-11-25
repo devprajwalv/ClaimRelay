@@ -1,6 +1,7 @@
 from sqlalchemy import text
 
-from relay.events import Consume, Consumed, RefundCompleted, RefundRequested, Request, Reserved
+from relay.events import (Consume, Consumed, RefundCompleted, RefundRequested, Release, Released,
+                          Request, Reserved, Terminal, TerminalOutcome)
 from relay.outbox import emit
 
 
@@ -22,16 +23,23 @@ async def handle(conn, event):
             state, reason = "failed", "Insufficient refund budget"
     elif isinstance(event, RefundCompleted) and state == "refund_pending":
         if event.payload.outcome == "declined":
-            state, reason = "failed", "Simulated refund declined"
+            if row["saga_version"] == 1:
+                state, reason = "failed", "Simulated refund declined"
+            else:
+                state, followup = "release_pending", Release(**ids)
         elif row["saga_version"] == 1:
             state = "refunded"
         else:
             state, followup = "consume_pending", Consume(**ids)
+    elif isinstance(event, Released) and state == "release_pending":
+        state, reason = "failed", "Simulated refund declined"
     elif isinstance(event, Consumed) and state == "consume_pending":
         state = "refunded"
     else:
         return
     await conn.execute(text("UPDATE claims SET state=:state, failure_reason=:reason WHERE id=:id"),
                        {"id": event.claim_id, "state": state, "reason": reason})
+    if state in {"refunded", "failed"}:
+        followup = Terminal(**ids, payload=TerminalOutcome(outcome=state))
     if followup:
         await emit(conn, followup)
