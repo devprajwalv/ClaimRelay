@@ -1,0 +1,75 @@
+---
+project: ClaimRelay
+track: backend
+level: advanced
+started: 2026-11-25
+shipped:
+repo: https://github.com/devprajwalv/ClaimRelay
+live: local demo
+---
+
+# 1. What this project is
+
+ClaimRelay lets a support team follow an approved claim through to a simulated refund. The planned Python system uses a persisted saga to coordinate four services through versioned RabbitMQ messages.
+
+# 2. Problem it solves
+
+A support agent needs to know whether a refund finished, why it failed and whether its budget is available again. The local demo is designed to make those questions answerable even if a worker stops between two steps or the broker delivers a request twice.
+
+# 3. Architecture
+
+Target workflow. Each database belongs to the service shown above it.
+
+```mermaid
+flowchart LR
+    Agent -->|HTTP| Claims
+    Claims <-->|commands and replies| RabbitMQ
+    RabbitMQ <--> Budget
+    RabbitMQ <--> Refunds
+    RabbitMQ --> Notifications
+    Claims --> C[(Claim and saga)]
+    Budget --> B[(Funds and reservations)]
+    Refunds --> R[(Simulated refunds)]
+    Notifications --> N[(Outcome notices)]
+```
+
+- Claims owns approval and status. FastAPI provides validation and an interactive Swagger UI.
+- Budget uses a PostgreSQL transaction to serialize competing reservations against a finite balance.
+- Refunds owns deterministic simulated provider outcomes. One row per claim makes repeated requests inspectable.
+- Notifications stores a timestamped terminal outcome locally so the demo needs no email account.
+- RabbitMQ buffers work while services restart. Each service uses its own PostgreSQL login and database. One PostgreSQL process keeps local setup small.
+
+# 4. Key decisions and trade-offs
+
+| Decision | Options I considered | What I chose | Why | What I gave up |
+|---|---|---|---|---|
+| Local data isolation | Four servers or four databases | Four databases on one server | Service roles can be denied connections to sibling databases | All four share an instance failure domain |
+
+# 5. Skills demonstrated
+
+# 6. Numbers I measured
+
+Planned recovery measurement: count pending approval outbox rows for one claim with the publisher stopped, then count again after restart and confirmed publication.
+
+# 7. Things that broke and how I fixed them
+
+# 8. What I would do differently at 100x scale
+
+# 9. Interview answers I have rehearsed
+
+Draft rehearsal answers will accompany the implemented workflows.
+
+# 10. Honest limitations
+
+Synthetic INR claims and simulated provider outcomes. All endpoints in the local stack bind to loopback.
+
+# 11. How to run it
+
+See the [infrastructure startup and shutdown commands](README.md#local-infrastructure).
+
+# 12. Credits
+
+- Resume Project Vault supplied the B3 event-driven order processing idea and the twelve-section project notebook template.
+- The request/status split follows the queue-backed asynchronous workflow described in Donne Martin's [System Design Primer](https://github.com/donnemartin/system-design-primer#message-queues).
+- Binh Nguyen's architecture reading list informed the choice to make cross-service payment state and distributed tracing explicit design topics. [Awesome Scalability](https://github.com/binhnguyennus/awesome-scalability)
+- The separation of a coordinator, simulated payment provider and notification service draws on the service boundaries in Google's [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo#architecture).
