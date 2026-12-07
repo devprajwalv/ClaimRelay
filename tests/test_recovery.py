@@ -18,7 +18,7 @@ async def test_retry_and_replay(databases, recover_early):
     engine = await databases("refunds")
     prefix = "test." + uuid4().hex + "."
     event = RefundRequested(claim_id=uuid4(), correlation_id=uuid4(),
-                            payload=Request(amount_paise=500, simulate_decline=False))
+                            payload=Request(amount_rupees=5, simulate_decline=False))
     async with engine.begin() as conn:
         await conn.execute(text("ALTER TABLE refunds ADD CONSTRAINT simulate_outage CHECK (false) NOT VALID"))
     async with channel() as ch:

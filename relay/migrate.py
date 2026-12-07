@@ -9,11 +9,11 @@ from alembic.config import Config
 from relay.db import database
 
 
-def migrate(service, connection):
+def migrate(service, connection, revision="head"):
     config = Config()
     config.set_main_option("script_location", str(Path(__file__).parent / service / "migrations"))
     config.attributes["connection"] = connection
-    command.upgrade(config, "head")
+    command.upgrade(config, revision)
 
 
 def run_environment():

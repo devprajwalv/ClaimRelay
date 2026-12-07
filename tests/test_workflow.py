@@ -15,13 +15,13 @@ async def hop(ch, prefix, sender, receiver, service):
     await consume(receiver, service, await queue.get(timeout=4), ch)
 
 
-@pytest.mark.parametrize("amount,decline,expected", [(2500, False, "refunded"), (1000001, False, "failed"),
-                                                    (2500, True, "failed")])
+@pytest.mark.parametrize("amount,decline,expected", [(25, False, "refunded"), (10001, False, "failed"),
+                                                    (25, True, "failed")])
 async def test_workflow(client, claims, databases, amount, decline, expected):
     budget = await databases("budget")
     refunds = await databases("refunds")
     notices = await databases("notifications")
-    claim = (await client.post("/claims", json={"amount_paise": amount, "simulate_decline": decline})).json()
+    claim = (await client.post("/claims", json={"amount_rupees": amount, "simulate_decline": decline})).json()
     url = f"/claims/{claim['id']}"
     assert (await client.post(url + "/approve")).json()["state"] == "budget_pending"
     prefix = "test." + uuid4().hex + "."
@@ -31,7 +31,7 @@ async def test_workflow(client, claims, databases, amount, decline, expected):
             async with refunds.connect() as conn:
                 assert await conn.scalar(text("SELECT count(*) FROM refunds")) == 0
             await hop(ch, prefix, budget, claims, "claims")
-            if amount <= 1000000:
+            if amount <= 10000:
                 await hop(ch, prefix, claims, refunds, "refunds")
                 await hop(ch, prefix, refunds, claims, "claims")
                 assert (await client.get(url)).json()["state"] == ("release_pending" if decline else "consume_pending")
@@ -51,15 +51,15 @@ async def test_workflow(client, claims, databases, amount, decline, expected):
     result = (await client.get(url)).json()
     assert result["state"] == expected
     async with refunds.connect() as conn:
-        assert await conn.scalar(text("SELECT count(*) FROM refunds")) == int(amount <= 1000000)
+        assert await conn.scalar(text("SELECT count(*) FROM refunds")) == int(amount <= 10000)
     async with budget.connect() as conn:
         if expected == "refunded":
             assert await conn.scalar(text("SELECT status FROM reservations")) == "consumed"
-            assert await conn.scalar(text("SELECT available_paise FROM budget")) == 1000000 - amount
+            assert await conn.scalar(text("SELECT sum(available_rupees) FROM budget")) == 10000 - amount
         elif decline:
             assert result["failure_reason"] == "Simulated refund declined"
             assert await conn.scalar(text("SELECT status FROM reservations")) == "released"
-            assert await conn.scalar(text("SELECT available_paise FROM budget")) == 1000000
+            assert await conn.scalar(text("SELECT sum(available_rupees) FROM budget")) == 10000
         else:
             assert result["failure_reason"] == "Insufficient refund budget"
-            assert await conn.scalar(text("SELECT available_paise FROM budget")) == 1000000
+            assert await conn.scalar(text("SELECT sum(available_rupees) FROM budget")) == 10000

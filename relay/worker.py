@@ -9,6 +9,7 @@ from opentelemetry.trace import SpanKind
 from relay.telemetry import configure, event_span
 
 from relay.broker import channel, publish
+from relay.external import run_deliveries
 from relay.recovery import archive
 from relay.db import database
 from relay.events import routes, wire
@@ -68,6 +69,8 @@ async def run(service):
                 async with channel() as ch:
                     await ch.set_qos(prefetch_count=1)
                     async with asyncio.TaskGroup() as tasks:
+                        if service in {"refunds", "notifications"}:
+                            tasks.create_task(run_deliveries(engine, service))
                         tasks.create_task(listen(ch, service, lambda msg: consume(engine, service, msg, ch)))
                         tasks.create_task(listen(ch, service + ".dead", lambda msg: archive(engine, msg)))
             except Exception:

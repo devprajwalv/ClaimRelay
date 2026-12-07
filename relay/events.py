@@ -1,4 +1,5 @@
-"""Version one wire contracts shared by producers and receiving services."""
+"""Versioned wire contracts shared by producers and receiving services."""
+from decimal import Decimal
 from datetime import UTC, datetime
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -6,13 +7,20 @@ from uuid import UUID, uuid4
 from pydantic import AwareDatetime, BaseModel, BeforeValidator, ConfigDict, Field, StrictBool, TypeAdapter
 
 
+from relay.money import Rupees
+
+
 class Contract(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
 
+PaymentIntent = Annotated[str, Field(pattern=r'^pi_[a-zA-Z0-9]+$', max_length=100)]
+
+
 class Request(Contract):
-    amount_paise: Annotated[int, Field(gt=0, strict=True, le=2**63 - 1)]
+    amount_rupees: Rupees
     simulate_decline: StrictBool
+    payment_intent: PaymentIntent | None = None
 
 
 class Header(Contract):
@@ -24,6 +32,7 @@ class Header(Contract):
 
 
 class RefundRequested(Header):
+    schema_version: Literal[2] = 2
     event_type: Literal["refund.requested"] = "refund.requested"
     payload: Request
 
@@ -42,6 +51,7 @@ class Empty(Contract):
 
 
 class Reserve(Header):
+    schema_version: Literal[2] = 2
     event_type: Literal["budget.reserve"] = "budget.reserve"
     payload: Request
 
@@ -92,6 +102,15 @@ def require_envelope(value):
         raise ValueError("Incomplete event envelope")
     if type(value["schema_version"]) is not int:
         raise ValueError("schema_version must be an integer")
+    if value["schema_version"] == 1 and value["event_type"] in ("budget.reserve", "refund.requested"):
+        payload = value["payload"]
+        if not isinstance(payload, dict):
+            raise ValueError("Invalid legacy request")
+        fields = dict(payload)
+        amount = fields.pop("amount_paise", None)
+        if type(amount) is not int or not 0 < amount < 2**63 or "amount_rupees" in fields:
+            raise ValueError("Invalid legacy amount")
+        return {**value, "schema_version": 2, "payload": {**fields, "amount_rupees": Decimal(amount).scaleb(-2)}}
     return value
 
 

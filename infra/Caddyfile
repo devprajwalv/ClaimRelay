@@ -1,0 +1,15 @@
+{$DEMO_HOST} {
+	route {
+		basic_auth {
+			reviewer {$DEMO_PASSWORD_HASH}
+		}
+		request_header -Authorization
+		redir / /docs 302
+		@claims path /docs /openapi.json /claims /claims/*
+		reverse_proxy @claims claims:8000
+		reverse_proxy /refunds/* refunds:8000
+		reverse_proxy /budget budget:8000
+		reverse_proxy /notifications/* notifications:8000
+		respond 404
+	}
+}

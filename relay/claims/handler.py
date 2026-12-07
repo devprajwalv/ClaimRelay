@@ -17,8 +17,9 @@ async def handle(conn, event):
     if isinstance(event, Reserved) and state == "budget_pending":
         if event.payload.accepted:
             state = "refund_pending"
-            followup = RefundRequested(**ids, payload=Request(amount_paise=row["amount_paise"],
-                                                               simulate_decline=row["simulate_decline"]))
+            followup = RefundRequested(**ids, payload=Request(amount_rupees=row["amount_rupees"],
+                                                               simulate_decline=row["simulate_decline"],
+                                                               payment_intent=row["payment_intent"]))
         else:
             state, reason = "failed", "Insufficient refund budget"
     elif isinstance(event, RefundCompleted) and state == "refund_pending":
@@ -32,7 +33,8 @@ async def handle(conn, event):
         else:
             state, followup = "consume_pending", Consume(**ids)
     elif isinstance(event, Released) and state == "release_pending":
-        state, reason = "failed", "Simulated refund declined"
+        state = "failed"
+        reason = "Stripe sandbox refund declined" if row["payment_intent"] else "Simulated refund declined"
     elif isinstance(event, Consumed) and state == "consume_pending":
         state = "refunded"
     else:

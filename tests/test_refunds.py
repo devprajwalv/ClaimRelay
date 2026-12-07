@@ -16,7 +16,7 @@ async def test_refund_duplicate_windows(databases, decline):
     refunds = await databases("refunds")
     claim_id = uuid4()
     event = RefundRequested(claim_id=claim_id, correlation_id=claim_id,
-                            payload=Request(amount_paise=500, simulate_decline=decline))
+                            payload=Request(amount_rupees=5, simulate_decline=decline))
     prefix = "test." + uuid4().hex + "."
     async with channel() as ch:
         queue = await ch.declare_queue(prefix + "refunds", durable=True)

@@ -9,7 +9,7 @@ from relay.outbox import publish_one
 
 
 async def test_concurrent_approval_and_publisher_restart(client, claims):
-    claim = (await client.post("/claims", json={"amount_paise": 4000})).json()
+    claim = (await client.post("/claims", json={"amount_rupees": 40})).json()
     url = f"/claims/{claim['id']}/approve"
     responses = await asyncio.gather(*(client.post(url) for _ in range(10)))
     assert all(r.status_code == 202 and r.json()["state"] == "budget_pending" for r in responses)

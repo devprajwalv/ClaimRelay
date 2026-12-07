@@ -19,7 +19,7 @@ def app():
     @api.get("/budget")
     async def balance():
         async with engine.connect() as conn:
-            return {"available_paise": await conn.scalar(text("SELECT available_paise FROM budget WHERE id=1")),
+            return {"available_rupees": await conn.scalar(text("SELECT sum(available_rupees)::numeric(19,2)::text FROM budget")),
                     "currency": "INR"}
 
     return configure("budget", "api", api)

@@ -13,7 +13,7 @@ async def test_both_commit_gaps(claims, databases, monkeypatch):
     refunds = await databases("refunds")
     prefix = "test." + uuid4().hex + "."
     event = RefundRequested(claim_id=uuid4(), correlation_id=uuid4(),
-                            payload=Request(amount_paise=1600, simulate_decline=False))
+                            payload=Request(amount_rupees=16, simulate_decline=False))
     async with claims.begin() as conn:
         await outbox.emit(conn, event)
 

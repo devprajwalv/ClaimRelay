@@ -12,7 +12,7 @@ from relay.migrate import migrate
 
 
 @asynccontextmanager
-async def test_database(service):
+async def test_database(service, revision="head"):
     # A fresh schema per test keeps migrations, inboxes and business data isolated.
     schema = "test_" + uuid4().hex
     owner = database(service)
@@ -21,7 +21,7 @@ async def test_database(service):
         await conn.execute(text(f'CREATE SCHEMA "{schema}"'))
     try:
         async with engine.begin() as conn:
-            await conn.run_sync(lambda sync: migrate(service, sync))
+            await conn.run_sync(lambda sync: migrate(service, sync, revision))
         yield engine
     finally:
         await engine.dispose()
@@ -33,8 +33,8 @@ async def test_database(service):
 @pytest.fixture
 async def databases():
     async with AsyncExitStack() as stack:
-        async def make(service):
-            return await stack.enter_async_context(test_database(service))
+        async def make(service, revision="head"):
+            return await stack.enter_async_context(test_database(service, revision))
         yield make
 
 

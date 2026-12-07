@@ -1,0 +1,39 @@
+# Apply after compose.yaml. Caddy is the only internet-facing service.
+x-running: &running
+  restart: unless-stopped
+
+services:
+  gateway:
+    image: caddy:2.10-alpine
+    <<: *running
+    ports: ["80:80", "443:443"]
+    environment:
+      DEMO_HOST: ${DEMO_HOST:?Set the DNS hostname}
+      DEMO_PASSWORD_HASH: ${DEMO_PASSWORD_HASH:?Set the bcrypt hash}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - gateway-config:/config
+    depends_on:
+      claims: {condition: service_healthy}
+      refunds: {condition: service_healthy}
+      budget: {condition: service_healthy}
+      notifications: {condition: service_healthy}
+  postgres: *running
+  rabbitmq: *running
+  jaeger: *running
+  claims: *running
+  claims-worker: *running
+  claims-publisher: *running
+  refunds: *running
+  refunds-worker: *running
+  refunds-publisher: *running
+  budget: *running
+  budget-worker: *running
+  budget-publisher: *running
+  notifications: *running
+  notifications-worker: *running
+
+volumes:
+  certificates:
+  gateway-config:

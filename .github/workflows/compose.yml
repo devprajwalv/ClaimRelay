@@ -1,0 +1,36 @@
+name: Docker integration
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start with empty volumes
+        run: |
+          python3 scripts/host_env.py
+          docker compose build claims
+          docker compose up --no-build --pull missing -d --wait --wait-timeout 240
+      - name: Run isolated PostgreSQL and RabbitMQ integration tests
+        run: docker compose --profile checks run --rm --no-deps tests
+      - name: Exercise the running APIs and workers
+        shell: pwsh
+        run: |
+          ./tests/test_demo.ps1
+          ./scripts/demo.ps1 success
+          ./scripts/demo.ps1 decline
+          ./scripts/demo.ps1 insufficient
+      - name: Verify hosted gateway
+        run: bash scripts/check-gateway.sh
+      - name: Print diagnostics on failure
+        if: failure()
+        run: docker compose ps --all && docker compose logs --tail 60
+      - name: Shut down the disposable stack
+        if: always()
+        run: docker compose down --volumes --remove-orphans
