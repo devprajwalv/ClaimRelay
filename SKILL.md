@@ -28,7 +28,6 @@ Budget stores the shared INR allowance across 16 rows. It first attempts to debi
 
 ## Design references
 
-- The event-driven workflow adapts the B3 order-processing project from Resume Project Vault.
 - The queue-backed request and status flow draws on the [System Design Primer](https://github.com/donnemartin/system-design-primer#message-queues).
 - The architecture case studies informed the treatment of cross-service payment state and tracing. [Awesome Scalability](https://github.com/binhnguyennus/awesome-scalability)
 - The coordinator, payment and notification service boundaries draw on Google's [Online Boutique](https://github.com/GoogleCloudPlatform/microservices-demo#architecture).

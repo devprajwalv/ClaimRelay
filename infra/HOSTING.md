@@ -9,9 +9,9 @@ The hosted Compose overlay runs the complete application on one Linux machine. C
 3. Configure DNS for the VM. A free Duck DNS subdomain works. [Duck DNS](https://www.duckdns.org/about.jsp)
 4. Install Docker Engine and the Compose plugin on Ubuntu. The commands below assume your SSH user has permission to use the Docker CLI. [Docker's Ubuntu installation guide](https://docs.docker.com/engine/install/ubuntu/)
 
-## Transfer a reviewed build
+## Transfer the source
 
-Clone the repository on the VM once the reviewed changes are on your branch. To deploy reviewed local changes without pushing them, use PowerShell in the project root. Substitute your VM's SSH alias for `claimrelay-vm`. The archive contains application source, tests and configuration templates.
+To transfer the source from a local checkout, run these commands in PowerShell from the project root. Replace `claimrelay-vm` with the VM's SSH alias.
 
 ```powershell
 $archive = Join-Path $env:TEMP 'claimrelay-source.tar.gz'
@@ -60,4 +60,4 @@ Refunds and Notifications commit provider jobs and inbox markers in the same loc
 
 For example, open an SSH tunnel from your PC with `ssh -L 18002:localhost:8002 claimrelay-vm`. Open Refunds Swagger at `http://localhost:18002/docs` and authorize with the VM's `ADMIN_TOKEN`. Use port 8004 similarly for Notifications.
 
-The repository includes a Linux Docker check on amd64 and arm64. On a fresh CI runner it builds the app image, starts all services, runs the integration suite and three live demo scenarios, checks gateway authentication over loopback TLS, and shuts down the disposable stack. Standard GitHub-hosted runners are free for public repositories. Publish a pass or a live URL only after observing it on your target. [GitHub runner details](https://docs.github.com/en/actions/reference/runners/github-hosted-runners)
+The Docker integration workflow builds and tests the stack on amd64 and arm64 Linux runners. It runs the integration suite and three demo scenarios, then checks gateway authentication over loopback HTTPS. [Docker integration workflow](../.github/workflows/compose.yml)
